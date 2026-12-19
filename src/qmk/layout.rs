@@ -45,6 +45,66 @@ const TAPPING_TERM_FUNCTION_DEF: &str = r#"uint16_t get_tapping_term(uint16_t ke
 }
 "#;
 
+const ERGODOX_EZ_HELPER_FNS: &str = r#"void keyboard_post_init_user(void) {
+  rgb_matrix_enable_noeeprom();
+  rgb_matrix_set_flags_noeeprom(LED_FLAG_NONE);
+}
+
+void clear(void) {
+  caps_word_off();
+  clear_oneshot_mods();
+  clear_oneshot_locked_mods();
+  clear_keyboard();
+  reset_oneshot_layer();
+  layer_clear();
+  layer_on(BASE);
+}
+
+bool process_record_user(uint16_t keycode, keyrecord_t *record) {
+  if (record->event.pressed) {
+    switch (keycode) {
+      case CLEAR:
+        clear();
+        return false;
+    }
+  }
+  return true;
+}
+
+static void set_indicator(uint8_t r, uint8_t g, uint8_t b, bool locked) {
+  if (!locked) {
+    r /= 2;
+    g /= 2;
+    b /= 2;
+  }
+  rgb_matrix_set_color_all(r, g, b);
+}
+
+bool rgb_matrix_indicators_user(void) {
+  uint8_t osl_state = get_oneshot_layer_state();
+  uint8_t osl_layer = osl_state ? get_oneshot_layer() : BASE;
+  bool osl_locked = osl_state & ONESHOT_TOGGLED;
+  bool shift_locked = get_oneshot_locked_mods() & MOD_MASK_SHIFT;
+
+  if (layer_state_is(INDX)) {
+    // Only reached by holding a layer-tap key, so never locked.
+    set_indicator(255, 0, 0, false);
+  } else if (osl_layer == SYMB) {
+    set_indicator(0, 0, 255, osl_locked);
+  } else if (osl_layer == MOVE) {
+    set_indicator(0, 255, 0, osl_locked);
+  } else if (is_caps_word_on()) {
+    set_indicator(255, 255, 0, true);
+  } else if (shift_locked || (get_oneshot_mods() & MOD_MASK_SHIFT)) {
+    set_indicator(255, 0, 255, shift_locked);
+  } else if (rgb_matrix_get_flags() == LED_FLAG_NONE) {
+    rgb_matrix_set_color_all(0, 0, 0);
+  }
+
+  return true;
+}
+"#;
+
 const HELPER_FNS: &str = r#"{% if is_rgb %}void maybe_reset_rgb_matrix(uint8_t mods) {
   if (mods == 0) {
     rgb_matrix_set_color_all(0, 0, 0);
@@ -559,9 +619,14 @@ trait Keyboard {
         both.join(", ")
     }
 
+    fn helper_template(&self) -> String {
+        HELPER_FNS.to_string()
+    }
+
     fn get_helper_fns(&self) -> String {
         let mut env = Environment::new();
-        env.add_template("helper_fns", HELPER_FNS).unwrap();
+        let helper_template = &self.helper_template();
+        env.add_template("helper_fns", helper_template).unwrap();
         let template = env.get_template("helper_fns").unwrap();
         let helper_fns = template
             .render(context! { is_rgb => self.is_rgb() })
@@ -651,6 +716,10 @@ trait Keyboard {
 struct ErgodoxEz;
 
 impl Keyboard for ErgodoxEz {
+    fn helper_template(&self) -> String {
+        ERGODOX_EZ_HELPER_FNS.to_string()
+    }
+
     fn layout_suffix(&self) -> String {
         "ergodox_pretty".to_string()
     }
@@ -685,7 +754,7 @@ impl Keyboard for ErgodoxEz {
     }
 
     fn rows(&self) -> usize {
-       8
+        8
     }
 
     fn thumb_rows(&self) -> HashSet<usize> {
