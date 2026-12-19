@@ -21,17 +21,16 @@ const KC_TRANSPARENT: &str = "_______";
 const LAYOUT_START: &str = "const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {";
 const LAYOUT_END: &str = "};";
 const MODDED_KEY_PATTERN: &str = r"[r|l](ctl|alt|gui|sft)\(.*\)";
-static MODDED_KEY_REGEX: LazyLock<Regex> = LazyLock::new(||
-    Regex::new(MODDED_KEY_PATTERN).unwrap());
+static MODDED_KEY_REGEX: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(MODDED_KEY_PATTERN).unwrap());
 const NON_KC_KEY_PATTERN: &str = "^(bl|cw|ms|qk|rgb|rm)_.*";
-static NON_KC_KEY_REGEX: LazyLock<Regex> = LazyLock::new(||
-    Regex::new(NON_KC_KEY_PATTERN).unwrap());
+static NON_KC_KEY_REGEX: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(NON_KC_KEY_PATTERN).unwrap());
 const ONE_SHOT_MOD_PATTERN: &str = r"osm\((.*)\)";
-static ONE_SHOT_MOD_REGEX: LazyLock<Regex> = LazyLock::new(||
-    Regex::new(ONE_SHOT_MOD_PATTERN).unwrap());
+static ONE_SHOT_MOD_REGEX: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(ONE_SHOT_MOD_PATTERN).unwrap());
 const LAYER_PATTERN: &str = r"(osl|tg)\((.*)\)";
-static LAYER_REGEX: LazyLock<Regex> = LazyLock::new(||
-    Regex::new(LAYER_PATTERN).unwrap());
+static LAYER_REGEX: LazyLock<Regex> = LazyLock::new(|| Regex::new(LAYER_PATTERN).unwrap());
 const TRANSPARENT_KEY: &str = "_";
 
 const TAPPING_TERM_FUNCTION_DEF: &str = r#"uint16_t get_tapping_term(uint16_t keycode, keyrecord_t *record) {
@@ -380,11 +379,7 @@ pub fn write_layout(keyboard: String, config: String) {
                 .map(|c| get_key(c, &config))
                 .collect::<Vec<_>>();
             let col_out = cols.join(", ");
-            let last_char = if row_idx < num_rows - 1 {
-                ","
-            } else {
-                ""
-            };
+            let last_char = if row_idx < num_rows - 1 { "," } else { "" };
             write_indented(&mut out, format!("{}{}", &col_out, last_char).as_str(), 8)
         }
         write_new_lined(&mut out, "),");
@@ -406,15 +401,21 @@ pub fn write_layout(keyboard: String, config: String) {
     write_new_lined(&mut out, ");");
 
     let mut env = Environment::new();
-    env.add_template("tap_term", TAPPING_TERM_FUNCTION_DEF).unwrap();
+    env.add_template("tap_term", TAPPING_TERM_FUNCTION_DEF)
+        .unwrap();
     let template = env.get_template("tap_term").unwrap();
-    let fn_def = template.render(context! { mod_taps => mod_taps, tap_term => config.mode_tap_term }).unwrap();
+    let fn_def = template
+        .render(context! { mod_taps => mod_taps, tap_term => config.mode_tap_term })
+        .unwrap();
 
     write_to_file(&mut out, "\n");
     write_new_lined(&mut out, fn_def.as_str());
     write_to_file(&mut out, "#endif\n");
 
-    write_to_file(&mut out, format!("\n{}\n", keyboard.get_helper_fns()).as_str());
+    write_to_file(
+        &mut out,
+        format!("\n{}\n", keyboard.get_helper_fns()).as_str(),
+    );
 
     let mut header = OpenOptions::new()
         .create(true)
@@ -484,11 +485,7 @@ trait Keyboard {
         for (row_idx, row) in (0..num_rows).enumerate() {
             if !row_map.contains_key(&row) {
                 let chordal = self.get_full_row_chordal_layout(row_idx);
-                let maybe_comma = if row_idx < self.rows() - 1 {
-                    ","
-                } else {
-                    ""
-                };
+                let maybe_comma = if row_idx < self.rows() - 1 { "," } else { "" };
                 out.push_str(format!("    {}{}\n", chordal, maybe_comma).as_str());
                 continue;
             }
@@ -566,7 +563,9 @@ trait Keyboard {
         let mut env = Environment::new();
         env.add_template("helper_fns", HELPER_FNS).unwrap();
         let template = env.get_template("helper_fns").unwrap();
-        let helper_fns = template.render(context! { is_rgb => self.is_rgb() }).unwrap();
+        let helper_fns = template
+            .render(context! { is_rgb => self.is_rgb() })
+            .unwrap();
         helper_fns.to_string()
     }
 
@@ -653,23 +652,44 @@ struct ErgodoxEz;
 
 impl Keyboard for ErgodoxEz {
     fn layout_suffix(&self) -> String {
-        todo!()
+        "ergodox_pretty".to_string()
     }
 
     fn max_columns(&self) -> usize {
-        todo!()
+        14
     }
 
     fn row_map(&self) -> HashMap<usize, Vec<Column>> {
-        todo!()
+        HashMap::from([
+            (
+                2,
+                vec![Column::Occupied(6), Column::Empty(2), Column::Occupied(6)],
+            ),
+            (
+                4,
+                vec![Column::Occupied(5), Column::Empty(4), Column::Occupied(5)],
+            ),
+            (
+                5,
+                vec![Column::Empty(5), Column::Occupied(4), Column::Empty(5)],
+            ),
+            (
+                6,
+                vec![Column::Empty(6), Column::Occupied(2), Column::Empty(6)],
+            ),
+            (
+                7,
+                vec![Column::Empty(4), Column::Occupied(6), Column::Empty(4)],
+            ),
+        ])
     }
 
     fn rows(&self) -> usize {
-        todo!()
+       8
     }
 
     fn thumb_rows(&self) -> HashSet<usize> {
-        todo!()
+        HashSet::from([5, 6, 7])
     }
 }
 
@@ -785,11 +805,26 @@ impl Keyboard for Sofle {
 
     fn row_map(&self) -> HashMap<usize, Vec<Column>> {
         HashMap::from([
-            (0, vec![Column::Occupied(6), Column::Empty(2), Column::Occupied(6)]),
-            (1, vec![Column::Occupied(6), Column::Empty(2), Column::Occupied(6)]),
-            (2, vec![Column::Occupied(6), Column::Empty(2), Column::Occupied(6)]),
-            (4, vec![Column::Empty(2), Column::Occupied(10), Column::Empty(2)]),
-            (5, vec![Column::Empty(6), Column::Occupied(2), Column::Empty(6)]),
+            (
+                0,
+                vec![Column::Occupied(6), Column::Empty(2), Column::Occupied(6)],
+            ),
+            (
+                1,
+                vec![Column::Occupied(6), Column::Empty(2), Column::Occupied(6)],
+            ),
+            (
+                2,
+                vec![Column::Occupied(6), Column::Empty(2), Column::Occupied(6)],
+            ),
+            (
+                4,
+                vec![Column::Empty(2), Column::Occupied(10), Column::Empty(2)],
+            ),
+            (
+                5,
+                vec![Column::Empty(6), Column::Occupied(2), Column::Empty(6)],
+            ),
         ])
     }
 
