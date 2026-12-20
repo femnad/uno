@@ -353,6 +353,7 @@ pub fn write_layout(keyboard: String, config: String) {
         yaml_serde::from_str(&contents).expect(format!("could not parse {}", contents).as_str());
 
     let keyboard: Box<dyn Keyboard> = match keyboard.as_str() {
+        "dummy" => Box::new(Dummy),
         "ergodox-ez" => Box::new(ErgodoxEz),
         "moonlander" => Box::new(Moonlander),
         "nyquist-lm" => Box::new(NyquistLM),
@@ -644,6 +645,45 @@ trait Keyboard {
         true
     }
 
+    fn is_col_below_occupied(
+        &self,
+        col_idx: &usize,
+        row_idx: &usize,
+        row_map: &HashMap<usize, Vec<Column>>,
+    ) -> bool {
+        let next_row_idx = row_idx + 1;
+        if next_row_idx >= self.rows() - 1 {
+            return false;
+        }
+
+        let next_row = row_map.get(&next_row_idx);
+        if next_row.is_none() {
+            // All columns occupied
+            return true;
+        }
+
+        let mut running_total = 0;
+        let next_row = next_row.unwrap();
+        for col in next_row {
+            match col {
+                Column::Empty(size) => {
+                    running_total = running_total + size;
+                    if col_idx < &running_total {
+                        return false;
+                    }
+                }
+                Column::Occupied(size) => {
+                    running_total = running_total + size;
+                    if col_idx < &running_total {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
     fn layer_map(&self, layer: &Vec<String>) -> String {
         let row_map = self.row_map();
         let col_boundry = "-".repeat(COL_LENGTH);
@@ -654,7 +694,8 @@ trait Keyboard {
         let mut out = String::from(&full_boundary);
         let col_split = Regex::new(r"\s+").unwrap();
         for (row_idx, row) in layer.iter().enumerate() {
-            let mut cols = col_split.split(row).collect::<Vec<_>>();
+            let mut col_totals = 0;
+            let cols = col_split.split(row).collect::<Vec<_>>();
 
             let col_map = row_map.get(&row_idx);
             if col_map.is_none() {
@@ -690,18 +731,25 @@ trait Keyboard {
                         for _ in 0..*size {
                             out_cols.push(" ".repeat(COL_LENGTH));
                         }
+
                         let col_out = out_cols.join(" ");
                         row_out.push_str(col_out.as_str());
-                        boundary_out.push_str(col_out.as_str());
+
+                        if self.is_col_below_occupied(&col_idx, &row_idx, &row_map) {
+                            boundary_out.push_str("-".repeat(COL_LENGTH).as_str());
+                        } else {
+                            boundary_out.push_str(col_out.as_str());
+                        }
                     }
                     Column::Occupied(size) => {
                         let mut out_cols: Vec<String> = Vec::new();
                         let mut boundary_cols: Vec<String> = Vec::new();
-                        for _ in 0..*size {
-                            let col_out = cols.pop().expect("");
+                        for col_idx in 0..*size {
+                            let col_out = cols.get(col_idx + col_totals).expect("");
                             out_cols.push(format_value(col_out));
                             boundary_cols.push("-".repeat(COL_LENGTH));
                         }
+                        col_totals = col_totals + size;
                         let col_out = out_cols.join("|");
                         row_out.push_str(format!("|{}|", &col_out).as_str());
                         let boundary = boundary_cols.join("+");
@@ -716,6 +764,39 @@ trait Keyboard {
         }
         out.push_str("\n");
         out
+    }
+}
+
+struct Dummy;
+
+impl Keyboard for Dummy {
+    fn layout_suffix(&self) -> String {
+        "dummy".to_string()
+    }
+
+    fn max_columns(&self) -> usize {
+        3
+    }
+
+    fn row_map(&self) -> HashMap<usize, Vec<Column>> {
+        HashMap::from([
+            (
+                1,
+                vec![Column::Occupied(1), Column::Empty(1), Column::Occupied(1)],
+            ),
+            (
+                2,
+                vec![Column::Empty(1), Column::Occupied(1), Column::Empty(1)],
+            ),
+        ])
+    }
+
+    fn rows(&self) -> usize {
+        4
+    }
+
+    fn thumb_rows(&self) -> HashSet<usize> {
+        HashSet::new()
     }
 }
 

@@ -1,0 +1,11 @@
+layouts:
+  base:
+    - a b c
+    - d e
+    - f
+    - g h i
+custom_definitions:
+custom_keys:
+header_definitions:
+mode_tap_term: 0
+rules:
