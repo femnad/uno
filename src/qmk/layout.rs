@@ -50,6 +50,13 @@ const ERGODOX_EZ_HELPER_FNS: &str = r#"void keyboard_post_init_user(void) {
   rgb_matrix_set_flags_noeeprom(LED_FLAG_NONE);
 }
 
+layer_state_t layer_state_set_user(layer_state_t state) {
+  STATUS_LED_1(layer_state_cmp(state, INDX)); // red
+  STATUS_LED_2(layer_state_cmp(state, MOVE)); // green
+  STATUS_LED_3(layer_state_cmp(state, SYMB)); // blue
+  return state;
+}
+
 void clear(void) {
   caps_word_off();
   clear_oneshot_mods();
@@ -87,8 +94,7 @@ bool rgb_matrix_indicators_user(void) {
   bool shift_locked = get_oneshot_locked_mods() & MOD_MASK_SHIFT;
 
   if (layer_state_is(INDX)) {
-    // Only reached by holding a layer-tap key, so never locked.
-    set_indicator(255, 0, 0, false);
+    set_indicator(255, 0, 0, osl_layer == INDX && osl_locked);
   } else if (osl_layer == SYMB) {
     set_indicator(0, 0, 255, osl_locked);
   } else if (osl_layer == MOVE) {
